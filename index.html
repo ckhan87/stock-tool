@@ -3,461 +3,277 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>美股期权 AI 助手 - 深度解析与实战模拟</title>
+    <title>Theta Decay Master | 期权时间损耗深度研究</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@2.1.0"></script>
-    
-    <!-- 
-    Chosen Palette: 
-    Background: Stone-50 (温暖的中性色)
-    Primary: Emerald-700 (金融稳健感)
-    Accent: Blue-600 (AI科技感)
-    -->
-
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
     <style>
-        body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background-color: #fcfaf8; color: #1c1917; }
-        .chart-container { position: relative; width: 100%; max-width: 700px; margin: 0 auto; height: 350px; }
-        .ai-gradient { background: linear-gradient(135deg, #065f46 0%, #064e3b 100%); }
-        .glass-card { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(8px); border: 1px solid rgba(231, 229, 228, 0.5); }
-        input[type=range] { accent-color: #059669; }
-        
-        @keyframes pulse-subtle {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.7; }
-        }
-        .loading-pulse { animation: pulse-subtle 1.5s infinite; }
+        body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; }
+        .theta-gradient { background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); }
+        .card { background: white; border-radius: 1.5rem; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.05); border: 1px solid #e2e8f0; }
+        input[type=range] { accent-color: #2563eb; width: 100%; cursor: pointer; }
+        .timer-glow { animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
     </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="text-slate-900 pb-20">
 
-    <!-- 顶部导航 -->
-    <nav class="bg-white/80 backdrop-blur-md border-b border-stone-200 sticky top-0 z-50">
-        <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
-            <div class="flex items-center gap-2">
-                <div class="w-8 h-8 bg-emerald-600 rounded-lg flex items-center justify-center text-white font-bold">O</div>
-                <span class="text-xl font-bold text-stone-900 tracking-tight">Options<span class="text-emerald-600">AI</span></span>
-            </div>
-            <div class="hidden md:flex items-center gap-6 text-sm font-medium text-stone-600">
-                <button onclick="scrollToSection('simulator')" class="hover:text-emerald-600">模拟器</button>
-                <button onclick="scrollToSection('ai-advisor')" class="hover:text-emerald-600">AI 投顾</button>
-                <button onclick="scrollToSection('education')" class="hover:text-emerald-600">期权百科</button>
-                <button onclick="toggleSettings()" class="bg-stone-100 px-3 py-1.5 rounded-full flex items-center gap-2 hover:bg-stone-200 transition">
-                    <span id="api-status-dot" class="w-2 h-2 rounded-full bg-red-400"></span>
-                    API 设置
-                </button>
-            </div>
+    <!-- 导航 -->
+    <nav class="bg-white border-b border-slate-200 px-6 py-4 flex justify-between items-center sticky top-0 z-50">
+        <div class="flex items-center gap-2">
+            <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold">Θ</div>
+            <span class="font-extrabold text-xl tracking-tight text-slate-800">Theta<span class="text-blue-600">Lab</span></span>
+        </div>
+        <div class="text-[10px] font-black bg-rose-100 text-rose-700 px-3 py-1 rounded-full uppercase">
+            Time Decay Monitor | 时间损耗监控
         </div>
     </nav>
 
-    <!-- 设置面板 (Modal) -->
-    <div id="settings-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center px-4 bg-stone-900/40 backdrop-blur-sm">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 border border-stone-200">
-            <h3 class="text-xl font-bold mb-4">Gemini API 设置</h3>
-            <p class="text-sm text-stone-500 mb-4">为了保护隐私，您的 API Key 将只存储在您本地浏览器的 LocalStorage 中。</p>
-            <input type="password" id="api-key-input" placeholder="输入您的 Gemini API Key..." class="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl mb-4 focus:ring-2 focus:ring-emerald-500 outline-none">
-            <div class="flex gap-3">
-                <button onclick="saveApiKey()" class="flex-1 bg-emerald-600 text-white py-2.5 rounded-xl font-bold hover:bg-emerald-700 transition">保存设置</button>
-                <button onclick="toggleSettings()" class="px-6 py-2.5 bg-stone-100 text-stone-600 rounded-xl hover:bg-stone-200 transition">关闭</button>
-            </div>
-            <p class="mt-4 text-[10px] text-stone-400 text-center">还没有 Key？前往 <a href="https://aistudio.google.com/" target="_blank" class="underline">Google AI Studio</a> 免费申请</p>
-        </div>
-    </div>
-
-    <!-- 主视觉区 -->
-    <header class="py-16 px-4 text-center bg-stone-50">
-        <div class="max-w-4xl mx-auto">
-            <h1 class="text-4xl md:text-5xl font-black text-stone-900 mb-6 leading-tight">
-                掌握美股期权，<br><span class="text-emerald-600">让 AI 助你洞察波动</span>
-            </h1>
-            <p class="text-lg text-stone-600 mb-10 max-w-2xl mx-auto">
-                集成 Gemini 2.5 Flash 模型。通过实时数据与盈亏模拟，深度解析 Call 与 Put，在不确定的市场中寻找确定性。
-            </p>
-            <div class="flex flex-wrap justify-center gap-4">
-                <button onclick="scrollToSection('ai-advisor')" class="bg-stone-900 text-white px-8 py-3.5 rounded-xl font-bold hover:shadow-lg transition flex items-center gap-2">
-                    ✨ 咨询 AI 建议
-                </button>
-                <button onclick="scrollToSection('simulator')" class="bg-white border border-stone-300 text-stone-700 px-8 py-3.5 rounded-xl font-bold hover:bg-stone-50 transition">
-                    盈亏模拟试算
-                </button>
-            </div>
-        </div>
-    </header>
-
-    <main class="max-w-6xl mx-auto px-4 py-12 w-full space-y-24">
-
-        <!-- 模拟器板块 -->
-        <section id="simulator" class="scroll-mt-20">
-            <div class="flex flex-col md:flex-row gap-12 items-start">
-                <div class="w-full md:w-1/3 space-y-6">
-                    <div>
-                        <h2 class="text-2xl font-bold text-stone-900 mb-2">交互式盈亏计算</h2>
-                        <p class="text-sm text-stone-500">调整下方参数，观察到期时的盈亏曲线。</p>
+    <main class="max-w-6xl mx-auto px-4 mt-10 space-y-10">
+        
+        <!-- 理论核心：为什么钱会消失？ -->
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+            <div class="space-y-6">
+                <h2 class="text-3xl font-black text-slate-900">1. The Melting Ice Cube | 融化的冰块理论</h2>
+                <div class="space-y-4">
+                    <div class="p-5 bg-white border-l-4 border-rose-500 rounded-r-xl shadow-sm">
+                        <h4 class="font-bold text-rose-700 mb-1">Time Value (Extrinsic Value) | 时间价值</h4>
+                        <p class="text-sm text-slate-600 leading-relaxed">
+                            Options have two parts: <strong>Intrinsic Value</strong> (Real value) and <strong>Extrinsic Value</strong> (Time value). 
+                            As expiration nears, Extrinsic Value <strong>MUST</strong> go to zero.
+                        </p>
+                        <p class="text-sm text-slate-800 mt-2 font-bold italic">
+                            期权由“内在价值”和“时间价值”组成。随着到期日临近，时间价值必定会归零。
+                        </p>
                     </div>
-
-                    <div class="bg-white p-6 rounded-2xl border border-stone-200 shadow-sm space-y-6">
-                        <!-- 策略选择 -->
-                        <div class="grid grid-cols-3 gap-2 p-1 bg-stone-100 rounded-xl">
-                            <button onclick="setStrategy('longCall')" id="btn-longCall" class="py-2 text-xs font-bold rounded-lg bg-white shadow-sm text-emerald-700">买入 Call</button>
-                            <button onclick="setStrategy('longPut')" id="btn-longPut" class="py-2 text-xs font-bold rounded-lg text-stone-500">买入 Put</button>
-                            <button onclick="setStrategy('coveredCall')" id="btn-coveredCall" class="py-2 text-xs font-bold rounded-lg text-stone-500">备兑 Call</button>
-                        </div>
-
-                        <!-- 调节器 -->
-                        <div class="space-y-4">
-                            <div>
-                                <label class="flex justify-between text-xs font-bold text-stone-600 mb-2">
-                                    <span>股价 (Current Price): $<span id="val-stockPrice">100</span></span>
-                                </label>
-                                <input type="range" id="input-stockPrice" min="50" max="250" value="100" class="w-full h-1.5 bg-stone-200 rounded-lg appearance-none cursor-pointer">
-                            </div>
-                            <div>
-                                <label class="flex justify-between text-xs font-bold text-stone-600 mb-2">
-                                    <span>行权价 (Strike): $<span id="val-strikePrice">105</span></span>
-                                </label>
-                                <input type="range" id="input-strikePrice" min="50" max="250" value="105" class="w-full h-1.5 bg-stone-200 rounded-lg appearance-none cursor-pointer">
-                            </div>
-                            <div>
-                                <label class="flex justify-between text-xs font-bold text-stone-600 mb-2">
-                                    <span>权利金 (Premium): $<span id="val-premium">5.0</span></span>
-                                </label>
-                                <input type="range" id="input-premium" min="0.1" max="30" step="0.1" value="5.0" class="w-full h-1.5 bg-stone-200 rounded-lg appearance-none cursor-pointer">
-                            </div>
-                        </div>
-
-                        <button onclick="analyzeWithAI()" id="btn-analyze" class="w-full py-3 bg-emerald-50 text-emerald-700 rounded-xl text-sm font-bold border border-emerald-100 hover:bg-emerald-100 transition flex items-center justify-center gap-2">
-                            ✨ AI 盈亏深度评估
-                        </button>
-                    </div>
-                </div>
-
-                <div class="w-full md:w-2/3">
-                    <div class="bg-white p-6 rounded-3xl border border-stone-200 shadow-sm">
-                        <div class="chart-container">
-                            <canvas id="payoffChart"></canvas>
-                        </div>
-                        <div id="ai-analysis-box" class="hidden mt-6 pt-6 border-t border-stone-100">
-                            <h4 class="text-sm font-bold text-stone-900 mb-3 flex items-center gap-2">
-                                <span class="w-5 h-5 bg-emerald-600 rounded-full flex items-center justify-center text-[10px] text-white">AI</span>
-                                智能分析报告
-                            </h4>
-                            <div id="ai-analysis-text" class="text-sm text-stone-600 leading-relaxed whitespace-pre-wrap"></div>
-                        </div>
+                    <div class="p-5 bg-blue-50 border-l-4 border-blue-500 rounded-r-xl shadow-sm">
+                        <h4 class="font-bold text-blue-700 mb-1">The Theta Curve | Theta 曲线特性</h4>
+                        <p class="text-sm text-slate-600">
+                            The closer to expiry, the faster the decay. The last 30 days are the most dangerous for buyers and the most profitable for sellers.
+                        </p>
+                        <p class="text-sm text-slate-800 mt-2 font-bold italic">
+                            越接近到期，损耗越快。最后30天对买家最危险，对卖家（收租者）最有利。
+                        </p>
                     </div>
                 </div>
             </div>
-        </section>
-
-        <!-- AI 投顾板块 -->
-        <section id="ai-advisor" class="scroll-mt-20">
-            <div class="ai-gradient rounded-[2rem] p-8 md:p-12 text-white shadow-2xl relative overflow-hidden">
-                <div class="relative z-10 max-w-3xl">
-                    <h2 class="text-3xl font-bold mb-4 flex items-center gap-3">
-                        ✨ 市场情绪与策略助手
-                    </h2>
-                    <p class="text-emerald-100 mb-8">
-                        输入美股代码，AI 将结合 Google Search 搜索最新的市场趋势、波动率 (IV) 并为您推荐对应的期权组合。
+            
+            <!-- Theta 公式展示 -->
+            <div class="theta-gradient p-8 rounded-[2rem] text-white shadow-2xl relative overflow-hidden">
+                <div class="relative z-10">
+                    <span class="text-rose-400 text-xs font-black tracking-widest uppercase">The Formula | 数学定义</span>
+                    <h3 class="text-4xl font-serif italic my-4">Θ = - ∂V / ∂t</h3>
+                    <p class="text-slate-400 text-sm leading-relaxed">
+                        Theta measures the rate of decline in the value of an option due to the passage of time.
+                        <br><br>
+                        Theta 衡量的是随着时间推移，期权价值下降的速度。它是期权买家的“敌人”，卖家的“朋友”。
                     </p>
-                    
-                    <div class="flex flex-col sm:flex-row gap-4">
-                        <input type="text" id="ticker-input" placeholder="输入代码 (如: NVDA, TSLA)..." class="flex-grow px-6 py-4 bg-white/10 border border-white/20 rounded-2xl text-white placeholder:text-emerald-200 focus:outline-none focus:ring-2 focus:ring-white/50 transition">
-                        <button onclick="getAISuggestion()" id="btn-suggest" class="px-8 py-4 bg-white text-emerald-900 rounded-2xl font-black hover:bg-emerald-50 transition">
-                            获取策略报告
-                        </button>
-                    </div>
+                </div>
+                <div class="absolute -right-10 -bottom-10 opacity-10 text-[150px] font-black">Θ</div>
+            </div>
+        </section>
 
-                    <div id="advisor-loading" class="hidden mt-8 flex items-center gap-3">
-                        <div class="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                        <span class="text-sm loading-pulse font-medium">Gemini 正在检索最新市场情绪与波动率数据...</span>
+        <!-- 交互式损耗模拟器 -->
+        <section class="card p-8 space-y-8">
+            <div class="flex flex-col md:flex-row justify-between items-end gap-6">
+                <div>
+                    <h2 class="text-2xl font-black text-slate-900">2. Real-time Decay Simulator | 实时损耗模拟器</h2>
+                    <p class="text-slate-500 text-sm">Slide "Days to Expiry" to see the value melt. | 滑动“剩余天数”观察价值融化。</p>
+                </div>
+                <!-- 统计面板 -->
+                <div class="flex gap-4">
+                    <div class="bg-slate-50 px-6 py-3 rounded-2xl border border-slate-100 text-center">
+                        <span class="block text-[10px] font-bold text-slate-400 uppercase">Theta (Daily Loss)</span>
+                        <span id="stat-theta" class="text-xl font-black text-rose-600">-$0.00</span>
                     </div>
+                    <div id="expiry-warning" class="hidden bg-rose-600 text-white px-6 py-3 rounded-2xl flex items-center gap-2 timer-glow">
+                        <span class="font-bold text-xs uppercase">Danger Zone! | 风险区</span>
+                    </div>
+                </div>
+            </div>
 
-                    <div id="advisor-result" class="hidden mt-8 p-6 bg-black/20 rounded-2xl border border-white/10">
-                        <div id="advisor-text" class="text-sm leading-loose text-emerald-50 whitespace-pre-wrap"></div>
-                        <div id="advisor-sources" class="mt-4 flex flex-wrap gap-2 hidden">
-                            <!-- Sources go here -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-10">
+                <!-- 控制面板 -->
+                <div class="lg:col-span-4 space-y-6">
+                    <div class="space-y-6 bg-slate-50 p-6 rounded-2xl">
+                        <div>
+                            <label class="flex justify-between text-xs font-bold text-slate-500 mb-3">
+                                <span>Days to Expiry | 剩余天数</span>
+                                <span class="text-blue-600 font-black"><span id="val-t">30</span> Days</span>
+                            </label>
+                            <input type="range" id="input-t" min="1" max="120" value="30" oninput="updateAll()">
+                            <div class="flex justify-between text-[10px] text-slate-400 mt-2">
+                                <span>Expiry | 到期</span>
+                                <span>4 Months | 4个月</span>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="flex justify-between text-xs font-bold text-slate-500 mb-3">
+                                <span>Volatility | 隐含波动率 (σ)</span>
+                                <span class="text-blue-600 font-black"><span id="val-v">30</span>%</span>
+                            </label>
+                            <input type="range" id="input-v" min="5" max="150" value="30" oninput="updateAll()">
+                        </div>
+                        
+                        <div class="pt-4 border-t border-slate-200">
+                            <p class="text-[11px] text-slate-500 leading-relaxed italic">
+                                * Fixed Parameters: Stock $100, Strike $100 (At-the-Money). 
+                                <br>
+                                * 固定参数：股价 $100，行权价 $100（平值期权，时间价值最高）。
+                            </p>
                         </div>
                     </div>
+                </div>
+
+                <!-- 图表 -->
+                <div class="lg:col-span-8 flex flex-col gap-4">
+                    <div class="chart-container">
+                        <canvas id="decayChart"></canvas>
+                    </div>
+                    <p class="text-center text-[10px] text-slate-400 uppercase font-bold tracking-widest">
+                        Blue Line: Total Price | Dash Line: Intrinsic Value (Always 0 for ATM)
+                    </p>
                 </div>
             </div>
         </section>
 
-        <!-- 百科板块 -->
-        <section id="education" class="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div class="p-6 bg-white rounded-2xl border border-stone-200">
-                <div class="w-10 h-10 bg-emerald-100 text-emerald-700 rounded-lg flex items-center justify-center mb-4">📈</div>
-                <h3 class="font-bold mb-2">高杠杆收益</h3>
-                <p class="text-sm text-stone-500">期权允许你用更少的资金控制更多的股票份额，但也意味着风险被同样放大。</p>
+        <!-- 获利策略：如何利用损耗 -->
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div class="card p-8 bg-emerald-900 text-white">
+                <h3 class="text-xl font-bold mb-4 flex items-center gap-2">
+                    <span class="text-2xl">🛡️</span> Win Strategy: The Seller's Edge | 卖家优势
+                </h3>
+                <ul class="space-y-4 text-sm text-emerald-100">
+                    <li class="flex gap-3">
+                        <span class="font-bold text-emerald-400">01.</span>
+                        <p><strong>Sell Covered Calls:</strong> Instead of gambling, act as the insurance company. Let time decay pay your "rent". <br> 卖出备兑：不要博彩，做保险公司，让时间损耗为你付“租金”。</p>
+                    </li>
+                    <li class="flex gap-3">
+                        <span class="font-bold text-emerald-400">02.</span>
+                        <p><strong>Sell 30-45 Days Out:</strong> This is where the curve starts to drop sharply. Harvest the fastest decay. <br> 卖出30-45天到期的期权：这是曲线开始剧烈下跌的起点，收割最快的损耗。</p>
+                    </li>
+                </ul>
             </div>
-            <div class="p-6 bg-white rounded-2xl border border-stone-200">
-                <div class="w-10 h-10 bg-blue-100 text-blue-700 rounded-lg flex items-center justify-center mb-4">🛡️</div>
-                <h3 class="font-bold mb-2">风险对冲</h3>
-                <p class="text-sm text-stone-500">通过买入 Put 来保护你的正股仓位，在市场大跌时锁住利润或减少亏损。</p>
-            </div>
-            <div class="p-6 bg-white rounded-2xl border border-stone-200">
-                <div class="w-10 h-10 bg-amber-100 text-amber-700 rounded-lg flex items-center justify-center mb-4">💰</div>
-                <h3 class="font-bold mb-2">现金流生成</h3>
-                <p class="text-sm text-stone-500">卖出备兑期权 (Covered Call) 或现金担保看跌期权，像收房租一样赚取权利金。</p>
+            <div class="card p-8 bg-white">
+                <h3 class="text-xl font-bold mb-4 flex items-center gap-2">
+                    <span class="text-2xl">⚠️</span> Buyer's Warning: The Cliff | 买家警告
+                </h3>
+                <p class="text-sm text-slate-600 mb-6">
+                    If you buy options with < 7 days left, you are fighting a mathematical battle you will likely lose.
+                    <br><br>
+                    如果你买入剩余天数少于7天的期权，你是在打一场数学上必败的仗。
+                </p>
+                <div class="p-4 bg-rose-50 border border-rose-100 rounded-xl text-xs text-rose-700 font-bold">
+                    Conclusion: Time is the only constant. Use it, don't fight it. 
+                    <br> 结论：时间是唯一的常数。利用它，不要对抗它。
+                </div>
             </div>
         </section>
-
     </main>
 
-    <footer class="bg-stone-900 py-12 px-4">
-        <div class="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center gap-8">
-            <div class="text-white/50 text-sm">
-                <p>© 2024 OptionsAI 分析套件. 本工具仅供教育参考，不构成任何投资建议。</p>
-            </div>
-            <div class="flex gap-6 text-white/30 text-xs">
-                <span>基于 Gemini 2.5 Flash</span>
-                <span>托管于 GitHub Pages</span>
-            </div>
-        </div>
-    </footer>
-
     <script>
-        // --- 状态管理 ---
+        // --- Black-Scholes Math Engine ---
+        const MathEngine = {
+            cnd(x) {
+                let a1 = 0.31938153, a2 = -0.356563782, a3 = 1.781477937, a4 = -1.821255978, a5 = 1.330274429;
+                let L = Math.abs(x);
+                let K = 1.0 / (1.0 + 0.2316419 * L);
+                let w = 1.0 - 1.0 / Math.sqrt(2.0 * Math.PI) * Math.exp(-L * L / 2.0) * (a1 * K + a2 * K * K + a3 * Math.pow(K, 3) + a4 * Math.pow(K, 4) + a5 * Math.pow(K, 5));
+                return (x < 0) ? 1.0 - w : w;
+            },
+            calcTheta(S, K, T_days, v_pct, r_pct = 4.5) {
+                let T = T_days / 365;
+                if (T <= 0) T = 0.00001;
+                let v = v_pct / 100;
+                let r = r_pct / 100;
+                let d1 = (Math.log(S / K) + (r + v * v / 2) * T) / (v * Math.sqrt(T));
+                let d2 = d1 - v * Math.sqrt(T);
+                
+                // Price
+                let price = S * this.cnd(d1) - K * Math.exp(-r * T) * this.cnd(d2);
+                // Theta (Annual -> Daily)
+                let theta = (-(S * v * Math.exp(-d1 * d1 / 2) / (2 * Math.sqrt(2 * Math.PI * T))) - r * K * Math.exp(-r * T) * this.cnd(d2)) / 365;
+                
+                return { price, theta };
+            }
+        };
+
+        // --- State ---
         const state = {
-            strategy: 'longCall',
-            stockPrice: 100,
-            strikePrice: 105,
-            premium: 5.0,
             chart: null,
-            apiKey: localStorage.getItem('GEMINI_API_KEY') || ""
+            t: 30,
+            v: 30
         };
 
-        // --- 初始化 ---
-        window.onload = () => {
-            initChart();
-            setupListeners();
+        function updateAll() {
+            state.t = parseFloat(document.getElementById('input-t').value);
+            state.v = parseFloat(document.getElementById('input-v').value);
+            
+            document.getElementById('val-t').innerText = state.t;
+            document.getElementById('val-v').innerText = state.v;
+
+            const res = MathEngine.calcTheta(100, 100, state.t, state.v);
+            document.getElementById('stat-theta').innerText = `-$${Math.abs(res.theta).toFixed(3)}`;
+
+            // Warning UI
+            const warning = document.getElementById('expiry-warning');
+            if (state.t <= 14) warning.classList.remove('hidden');
+            else warning.classList.add('hidden');
+
             updateChart();
-            updateApiStatus();
-        };
-
-        // --- API 设置 ---
-        function toggleSettings() {
-            document.getElementById('settings-modal').classList.toggle('hidden');
         }
 
-        function saveApiKey() {
-            const key = document.getElementById('api-key-input').value.trim();
-            if (key) {
-                localStorage.setItem('GEMINI_API_KEY', key);
-                state.apiKey = key;
-                updateApiStatus();
-                toggleSettings();
-                alert('API Key 已成功保存至本地！');
-            }
-        }
-
-        function updateApiStatus() {
-            const dot = document.getElementById('api-status-dot');
-            if (state.apiKey) {
-                dot.classList.replace('bg-red-400', 'bg-emerald-400');
-            } else {
-                dot.classList.replace('bg-emerald-400', 'bg-red-400');
-            }
-        }
-
-        // --- 模拟器逻辑 ---
         function initChart() {
-            const ctx = document.getElementById('payoffChart').getContext('2d');
+            const ctx = document.getElementById('decayChart').getContext('2d');
             state.chart = new Chart(ctx, {
                 type: 'line',
                 data: {
                     labels: [],
-                    datasets: [{
-                        label: '盈利 / 亏损 ($)',
-                        data: [],
-                        borderColor: '#059669',
-                        backgroundColor: 'rgba(5, 150, 105, 0.1)',
-                        borderWidth: 3,
-                        fill: true,
-                        pointRadius: 0,
-                        tension: 0.1
-                    }]
+                    datasets: [
+                        { label: 'Time Value (时间价值)', data: [], borderColor: '#2563eb', borderWidth: 4, pointRadius: 0, fill: true, backgroundColor: 'rgba(37, 99, 235, 0.1)' }
+                    ]
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
+                    scales: {
+                        x: { title: { display: true, text: 'Days Remaining (到期剩余天数)', font: { weight: 'bold' } }, reverse: true },
+                        y: { title: { display: true, text: 'Option Price ($)', font: { weight: 'bold' } }, min: 0 }
+                    },
                     plugins: {
-                        legend: { display: false },
                         annotation: {
                             annotations: {
-                                zero: { type: 'line', yMin: 0, yMax: 0, borderColor: '#a8a29e', borderWidth: 1, borderDash: [5, 5] },
-                                current: { type: 'line', xMin: 100, xMax: 100, borderColor: '#2563eb', borderWidth: 2 }
+                                currentPos: { type: 'line', xMin: 30, xMax: 30, borderColor: '#f43f5e', borderWidth: 2, label: { enabled: true, content: 'YOU ARE HERE' } }
                             }
                         }
-                    },
-                    scales: {
-                        x: { title: { display: true, text: '到期股价 ($)', font: { weight: 'bold' } } },
-                        y: { title: { display: true, text: '净盈亏 ($)', font: { weight: 'bold' } } }
                     }
                 }
             });
+            updateChart();
         }
 
         function updateChart() {
             const labels = [];
             const data = [];
-            const range = 50;
-            const start = Math.max(0, state.strikePrice - range);
-            const end = state.strikePrice + range;
-
-            for (let p = start; p <= end; p += 1) {
-                labels.push(p);
-                let pl = 0;
-                if (state.strategy === 'longCall') pl = (Math.max(0, p - state.strikePrice) - state.premium) * 100;
-                else if (state.strategy === 'longPut') pl = (Math.max(0, state.strikePrice - p) - state.premium) * 100;
-                else if (state.strategy === 'coveredCall') {
-                    const stock = p - state.stockPrice;
-                    const call = state.premium - Math.max(0, p - state.strikePrice);
-                    pl = (stock + call) * 100;
-                }
-                data.push(pl);
+            // Generate full curve from 120 days to 0
+            for (let i = 120; i >= 0; i -= 2) {
+                labels.push(i);
+                data.push(MathEngine.calcTheta(100, 100, i, state.v).price);
             }
 
             state.chart.data.labels = labels;
             state.chart.data.datasets[0].data = data;
             
-            // 颜色适配
-            const colors = { longCall: '#059669', longPut: '#dc2626', coveredCall: '#2563eb' };
-            state.chart.data.datasets[0].borderColor = colors[state.strategy];
-            state.chart.options.plugins.annotation.annotations.current.xMin = state.stockPrice;
-            state.chart.options.plugins.annotation.annotations.current.xMax = state.stockPrice;
+            // Highlight current position
+            // Since Chart.js annotation plugin might need extra loading, we use a simple vertical line logic if available or just update points.
             state.chart.update();
         }
 
-        function setStrategy(s) {
-            state.strategy = s;
-            ['longCall', 'longPut', 'coveredCall'].forEach(id => {
-                const btn = document.getElementById(`btn-${id}`);
-                if (id === s) {
-                    btn.className = "py-2 text-xs font-bold rounded-lg bg-white shadow-sm text-emerald-700";
-                } else {
-                    btn.className = "py-2 text-xs font-bold rounded-lg text-stone-500 hover:text-stone-700";
-                }
-            });
-            updateChart();
-            document.getElementById('ai-analysis-box').classList.add('hidden');
-        }
-
-        function setupListeners() {
-            ['stockPrice', 'strikePrice', 'premium'].forEach(id => {
-                document.getElementById(`input-${id}`).addEventListener('input', (e) => {
-                    const val = parseFloat(e.target.value);
-                    state[id] = val;
-                    document.getElementById(`val-${id}`).innerText = val.toFixed(1);
-                    updateChart();
-                });
-            });
-        }
-
-        // --- Gemini API 集成 ---
-        async function callGemini(prompt, useSearch = false) {
-            if (!state.apiKey) {
-                toggleSettings();
-                throw new Error("请先设置 API Key");
-            }
-
-            const model = "gemini-2.5-flash-preview-09-2025";
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${state.apiKey}`;
-
-            const payload = {
-                contents: [{ parts: [{ text: prompt }] }],
-                systemInstruction: { parts: [{ text: "你是一位精通希腊字母(Greeks)的华尔街期权分析师。请用专业且通俗易懂的中文回答。如果是分析策略，请给出盈亏平衡点、主要风险和胜率评估。" }] }
-            };
-
-            if (useSearch) payload.tools = [{ google_search: {} }];
-
-            // 指数退避重试
-            for (let i = 0; i < 5; i++) {
-                try {
-                    const resp = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-                    if (!resp.ok) throw new Error("API 请求失败");
-                    const json = await resp.json();
-                    return {
-                        text: json.candidates?.[0]?.content?.parts?.[0]?.text,
-                        sources: json.candidates?.[0]?.groundingMetadata?.groundingAttributions || []
-                    };
-                } catch (e) {
-                    if (i === 4) throw e;
-                    await new Promise(r => setTimeout(r, Math.pow(2, i) * 1000));
-                }
-            }
-        }
-
-        async function analyzeWithAI() {
-            const btn = document.getElementById('btn-analyze');
-            const box = document.getElementById('ai-analysis-box');
-            const text = document.getElementById('ai-analysis-text');
-
-            try {
-                btn.disabled = true;
-                btn.innerText = "⚡ 正在深度分析曲线...";
-                box.classList.remove('hidden');
-                text.innerText = "Gemini 正在分析当前行权价与股价的博弈关系...";
-
-                const prompt = `请分析以下期权策略：
-                策略：${state.strategy}
-                现价：$${state.stockPrice}
-                行权价：$${state.strikePrice}
-                权利金：$${state.premium}
-                
-                请计算该策略的盈亏平衡点，并给出该策略最适合的市场情景（上涨、下跌还是横盘），以及对投资者的风险建议。`;
-
-                const res = await callGemini(prompt);
-                text.innerText = res.text;
-            } catch (e) {
-                text.innerText = "分析出错：" + e.message;
-            } finally {
-                btn.disabled = false;
-                btn.innerText = "✨ AI 盈亏深度评估";
-            }
-        }
-
-        async function getAISuggestion() {
-            const ticker = document.getElementById('ticker-input').value.toUpperCase().trim();
-            if (!ticker) return;
-
-            const loading = document.getElementById('advisor-loading');
-            const result = document.getElementById('advisor-result');
-            const text = document.getElementById('advisor-text');
-            const sourceBox = document.getElementById('advisor-sources');
-
-            try {
-                loading.classList.remove('hidden');
-                result.classList.add('hidden');
-                sourceBox.classList.add('hidden');
-
-                const prompt = `请利用实时搜索，分析 ${ticker} 股票目前的市场情绪。
-                1. 该股票最近的波动率(IV)是高还是低？
-                2. 考虑到目前的财报或新闻，推荐一个适合的期权策略（买入Call、卖出Put或备兑策略等）。
-                3. 为什么这个策略适合现在的 ${ticker}？`;
-
-                const res = await callGemini(prompt, true);
-                text.innerText = res.text;
-                
-                if (res.sources.length > 0) {
-                    sourceBox.classList.remove('hidden');
-                    sourceBox.innerHTML = res.sources.slice(0, 3).map(s => `
-                        <a href="${s.web?.uri}" target="_blank" class="px-2 py-1 bg-white/10 rounded text-[10px] text-emerald-200 hover:bg-white/20 transition">
-                            ${s.web?.title || '参考来源'}
-                        </a>
-                    `).join('');
-                }
-
-                result.classList.remove('hidden');
-                result.scrollIntoView({ behavior: 'smooth' });
-            } catch (e) {
-                alert(e.message);
-            } finally {
-                loading.classList.add('hidden');
-            }
-        }
-
-        function scrollToSection(id) {
-            document.getElementById(id).scrollIntoView({ behavior: 'smooth' });
-        }
+        window.onload = () => {
+            initChart();
+            updateAll();
+        };
     </script>
 </body>
 </html>
